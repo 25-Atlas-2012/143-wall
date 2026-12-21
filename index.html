@@ -6,8 +6,7 @@
 <title>Our hallway</title>
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#140d08;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-canvas{display:block;touch-action:none;cursor:grab}
-canvas:active{cursor:grabbing}
+canvas{display:block;touch-action:none}
 #v{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,transparent 40%,rgba(18,9,3,.34) 70%,rgba(12,6,2,.8) 100%)}
 h1{position:fixed;top:calc(18px + env(safe-area-inset-top));width:100%;margin:0;text-align:center;font:italic 400 20px Georgia,serif;color:#f0d6a8;opacity:0;pointer-events:none;animation:t 5.5s ease .4s}
 @keyframes t{20%,70%{opacity:.85}}
@@ -18,7 +17,7 @@ h1{position:fixed;top:calc(18px + env(safe-area-inset-top));width:100%;margin:0;
 </head>
 <body>
 <div id="v"></div>
-<h1>the hallway</h1>
+<h1>our hallway</h1>
 <div id="j"><i></i></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -41,21 +40,24 @@ function grad(g,x,y,stops){const l=g.createLinearGradient(0,0,x,y);stops.forEach
 function radial(g,x,y,a,b,c0,c1){const r=g.createRadialGradient(x,y,a,x,y,b);r.addColorStop(0,c0);r.addColorStop(1,c1);return r}
 function grain(g){const{width:w,height:h}=g.canvas;for(let i=0;i<w*h/28;i++)F(g,rnd()*w,rnd()*h,1.5,1.5,rnd()<.5?'rgba(255,218,165,.07)':'rgba(35,16,4,.1)')}
 
-/* ---------- the two bears ---------- */
-function bear(g,white,x,y,d,p,sit){
-  const k=white?.92:1.02,r=43*k,fur=FUR[+white];
+/* ---------- the two bears: the neck always ends inside the head ---------- */
+function rig(white,x,y,d,p,sit){
+  const k=white?.92:1.02;
+  return{white,x,y,d,p,sit,k,r:43*k,fur:FUR[+white],hx:x+d*(p.x||0),hy:y-(sit==1?90:sit==2?70:108)*k+(p.y||0)};
+}
+function torso(g,{x,y,d,sit,k,r,fur,hx,hy}){
+  if(sit==2)return;
   g.lineWidth=3.5;
-  if(sit!=2){
-    E(g,x,y-(sit==1?36:44)*k,35*k,(sit==1?36:45)*k,fur,K);
-    for(const s of[-1,1]){
-      if(sit==1){E(g,x+s*26*k,y-8,16*k,14*k,fur,K);E(g,x+s*26*k,y-7,7*k,6*k,'#e7ad94')}
-      else E(g,x+s*(sit==3?24:18)*k,y-(sit==3&&s==d?12:4),16*k,11*k,fur,K);
-    }
+  const top=hy+r*.4,bottom=y+k;
+  E(g,(x+hx)/2,(top+bottom)/2,35*k,Math.hypot(hx-x,bottom-top)/2,fur,K,Math.atan2(hx-x,bottom-top));
+  for(const s of[-1,1]){
+    if(sit==1){E(g,x+s*26*k,y-8,16*k,14*k,fur,K);E(g,x+s*26*k,y-7,7*k,6*k,'#e7ad94')}
+    else E(g,x+s*(sit==3?24:18)*k,y-(sit==3&&s==d?12:4),16*k,11*k,fur,K);
   }
+}
+function head(g,{white,d,p,r,fur,hx,hy}){
   const look=(p.l||0)*d,ex=clamp(look,-2,2)*r*.14,mx=look*r*.22;
-  g.save();
-  g.translate(x+d*(p.x||0),y-(sit==1?90:sit==2?82:108)*k+(p.y||0));
-  g.rotate(d*(p.t||0));
+  g.save();g.translate(hx,hy);g.rotate(d*(p.t||0));g.lineWidth=3.5;
   for(const s of[-1,1]){E(g,s*r*.72,-r*.7,r*.32,r*.32,fur,K);E(g,s*r*.72,-r*.7,r*.15,r*.15,'#e7ad94')}
   E(g,0,0,r*1.06,r*.95,fur,K);
   E(g,mx,r*.33,r*.34,r*.25,white?'#fffaf0':'#efd0a2');
@@ -80,12 +82,11 @@ function bear(g,white,x,y,d,p,sit){
   }
   g.restore();
 }
-function arms(g,white,x,y,d,p,sit){
+function arms(g,{x,y,d,p,sit,k,fur}){
   if(sit==2)return;
-  const k=white?.92:1.02;
   [p.i,p.o].forEach((t,n)=>{
     const s=n?-d:d,l=[x+s*27*k,y-(sit==1?50:62)*k,t?x+s*t[0]:x+s*39*k,t?y+t[1]:y-(sit==1?26:34)*k];
-    Ln(g,l,K,21*k);Ln(g,l,FUR[+white],15*k);
+    Ln(g,l,K,21*k);Ln(g,l,fur,15*k);
   });
 }
 
@@ -153,7 +154,7 @@ function backdrop(g,id,[wall,floor,a]){
 const P=[
   [36,0,{i:[60,-62],o:[-48,-42],t:.18,e:'c'},{i:[56,-50],o:[-46,-38],t:.18,e:'h'},0,'heart'],
   [36,0,{i:[66,-70],t:.1,e:'h'},{i:[34,-42],t:.1,e:'h'}],
-  [30,0,{i:[72,-56],o:[-46,-42],y:-30,t:.15,e:'c'},{e:'h'}],
+  [30,0,{i:[72,-56],o:[-46,-42],y:-16,t:.15,e:'c'},{e:'h'}],
   [40,0,{i:[66,-72],m:'o'},{o:[54,-92]}],
   [42,1,{t:.12,e:'h'},{t:.1},0,0,0],
   [46,1,{l:1,m:'o'},{l:1},0,0,5],
@@ -188,10 +189,12 @@ const P=[
   [36,1,{e:'c',t:.36,y:8},{e:'h'}],
   [46,2,{e:'c',t:.2},{e:'c',t:.2},'cover','zzz',4],
   /* cheek, forehead, top of head */
-  [36,0,{i:[46,-48],l:3,e:'c',m:'',t:.08,y:-6},{e:'h'},0,'love'],
-  [36,0,{i:[46,-48],l:3,e:'c',m:'',t:.12,y:-40},{e:'h'},0,'love'],
-  [36,0,{i:[44,-44],l:2,e:'c',m:'',t:.35,x:12,y:-52},{e:'h',y:8},0,'love']
+  [30,0,{l:3,e:'c',m:''},{e:'h'},0,'love'],
+  [30,0,{l:3,e:'c',m:''},{s:1,e:'h'},0,'love'],
+  [30,0,{l:3,e:'c',m:''},{s:1,e:'h'},0,'love']
 ];
+/* where the kiss lands (in receiver head radii) and the kisser's tilt */
+const KISS=[[-.8,.25,.1],[-.45,-.5,.2],[-.55,-.78,.3]];
 const PAL=[['#f3e0bd','#c4925f','#b5653f'],['#b7ccd8','#96785c','#6d8ba3'],['#e8bfba','#b07e68','#a85d64'],['#c2cca6','#9c7a52','#718760'],['#e8b05e','#96602f','#8f412a'],['#454e70','#5e4636','#c2955a']];
 
 /* ---------- two separate decks of 100 unique cards ---------- */
@@ -218,10 +221,22 @@ function paint(g,c){
   if(ef=='rain')for(let i=0;i<46;i++){const x=i*67%256,y=i*41%210;Ln(g,[x,y,x-4,y+13],'rgba(225,238,250,.65)',2)}
   g.translate(128+c.nx,224);g.rotate(c.rot);if(c.f)g.scale(-1,1);g.translate(-128,-224);
   const q=kiss?0:c.cl,dy=kiss?0:c.dy,w=!c.sw,
-    a=[g,w,128-gap-q,224+dy,1,A,A.s??sit],b=[g,!w,128+gap+q,224-dy,-1,B,sit];
+    a=rig(w,128-gap-q,224+dy,1,A,A.s??sit),b=rig(!w,128+gap+q,224-dy,-1,B,B.s??sit);
   E(g,128,228,gap+64,11,'rgba(55,25,8,.24)');
-  for(const v of kiss?[b,a]:[a,b])bear(...v);
-  arms(...a);arms(...b);
+  g.lineWidth=3;
+  if(sit==2)for(const v of[a,b])E(g,v.hx,v.hy+v.r*.25,v.r*1.35,v.r*.85,'#f5e6c8',K);
+  if(kiss){
+    const[tx,ty,t]=KISS[c.p-36],cs=Math.cos(t),sn=Math.sin(t),
+      hy=b.hy+ty*b.r-(.94*sn+.36*cs)*a.r,lift=a.hy-hy>20?a.hy-hy:0;
+    a.hx=b.hx+tx*b.r-(.94*cs-.36*sn)*a.r;a.hy=hy;a.x=a.hx-8;a.y-=lift;
+    a.p={...A,t,i:[46,lift-48]};
+    if(lift){ /* a little stool to reach */
+      for(const s of[-24,24])Ln(g,[a.x+s,a.y+12,a.x+s*1.15,230],K,8);
+      g.lineWidth=3;R(g,a.x-34,a.y+3,68,12,5,'#9a673c',K);
+    }
+    torso(g,a);torso(g,b);head(g,b);head(g,a);
+  }else for(const v of[a,b]){torso(g,v);head(g,v)}
+  arms(g,a);arms(g,b);
   if(pr)prop(g,pr,PAL[c.pal][2]);
   if(ef)effect(g,ef);
   g.restore();
@@ -357,27 +372,35 @@ const glows=[-17,17].map(off=>{
   o.scale.set(2.6,1.8,1);o.off=off;scene.add(o);return o;
 });
 
-/* ---------- controls ---------- */
-let yaw=.22,pitch=0,px=0,py=0;
-const keys={},joy={x:0,y:0};
+/* ---------- look: the view follows the mouse or finger, no button needed ---------- */
+let yaw=.22,pitch=0,ox=null,oy=0,finger=null,fx=0,fy=0,thumb=null;
+const keys={},joy={x:0,y:0},cvs=renderer.domElement,J=document.getElementById('j'),knob=J.firstElementChild;
+const turn=(dx,dy,s)=>{yaw-=dx*s;pitch=clamp(pitch-dy*s,-1.047,1.047)};
+addEventListener('pointermove',e=>{
+  if(e.pointerId===finger){turn(e.clientX-fx,e.clientY-fy,.0062);fx=e.clientX;fy=e.clientY}
+  else if(e.pointerType=='mouse'){
+    if(ox!==null&&!document.pointerLockElement&&!J.contains(e.target))turn(e.clientX-ox,e.clientY-oy,.0038);
+    ox=e.clientX;oy=e.clientY;
+  }
+});
+addEventListener('mousemove',e=>{if(document.pointerLockElement)turn(e.movementX,e.movementY,.0025)});
+document.addEventListener('pointerlockchange',()=>{ox=null});
+document.documentElement.addEventListener('mouseleave',()=>{ox=null});
+cvs.addEventListener('pointerdown',e=>{
+  if(e.pointerType=='mouse')cvs.requestPointerLock?.()?.catch?.(()=>{});
+  else if(finger===null){finger=e.pointerId;fx=e.clientX;fy=e.clientY}
+});
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(e.pointerId===finger)finger=null});
+
+/* ---------- move: keys and joystick ---------- */
 addEventListener('keydown',e=>{if(/^(Key[WASD]|Arrow)/.test(e.code)){keys[e.code]=1;e.preventDefault()}});
 addEventListener('keyup',e=>{keys[e.code]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
-function drag(el,start,move,end){
-  let id=null;
-  el.addEventListener('pointerdown',e=>{if(id!==null)return;id=e.pointerId;el.setPointerCapture(id);start(e)});
-  el.addEventListener('pointermove',e=>{if(e.pointerId===id)move(e)});
-  for(const n of['pointerup','pointercancel','lostpointercapture'])el.addEventListener(n,e=>{if(e.pointerId===id){id=null;end()}});
-}
-drag(renderer.domElement,e=>{px=e.clientX;py=e.clientY},e=>{
-  yaw+=(e.clientX-px)*.0045;
-  pitch=clamp(pitch+(e.clientY-py)*.0045,-1.047,1.047);
-  px=e.clientX;py=e.clientY;
-},()=>{});
-const J=document.getElementById('j'),knob=J.firstElementChild;
 const stick=(x,y)=>{const m=Math.max(1,Math.hypot(x,y));joy.x=x/m;joy.y=y/m;knob.style.transform=`translate(${joy.x*34}px,${joy.y*34}px)`};
 const aim=e=>{const b=J.getBoundingClientRect();stick((e.clientX-b.left-b.width/2)/42,(e.clientY-b.top-b.height/2)/42)};
-drag(J,aim,aim,()=>stick(0,0));
+J.addEventListener('pointerdown',e=>{thumb=e.pointerId;J.setPointerCapture(thumb);aim(e)});
+J.addEventListener('pointermove',e=>{if(e.pointerId===thumb)aim(e)});
+for(const n of['pointerup','pointercancel','lostpointercapture'])J.addEventListener(n,e=>{if(e.pointerId===thumb){thumb=null;stick(0,0)}});
 for(const n of['gesturestart','dblclick','contextmenu'])addEventListener(n,e=>e.preventDefault());
 
 /* ---------- walk ---------- */
